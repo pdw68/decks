@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Decks">
+<meta name="theme-color" content="#4a161d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Decks</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet game table: tactile, unhurried, a little ceremonial
+   IDEA: a felt card table, the deck face-down on the left, the turned card on the right
+   PICTURE: the table itself: the pile (thins as you draw), the drawn card, the drawn strip
+   COLOUR and TYPE: oxblood felt, ivory card stock, brass accent; Alegreya SC titles, Alegreya Sans text
+   LAYOUT: slim header with deck picker, table, controls + drawn strip, deck library last */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5efe8,#170b0d);--ink:light-dark(#2a1418,#f2e9df);--mute:light-dark(#6e5458,#b9a5a0);
+--felt:light-dark(#62222b,#4a161d);--felt2:light-dark(#3f141a,#25090d);--brass:#e3b55b;--line:light-dark(#e0d3c8,#3e2428);--panel:light-dark(#fffdfa,#221114)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Alegreya SC",Georgia,serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,38px)}h2{font-size:26px}
+p{margin:0}
+.mute{color:var(--mute)}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:14px max(4vw,16px)}
+select,button,input[type=text]{font:inherit;font-size:16px;min-height:44px;border-radius:10px;color:var(--ink)}
+select{padding:0 12px;border:1px solid var(--line);background:var(--panel);max-width:100%;width:min(340px,100%)}
+input[type=text]{padding:0 12px;border:1px solid var(--line);background:var(--panel);width:min(240px,100%)}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);padding:0 18px;font-weight:500}
+button.primary{background:var(--brass);border-color:var(--brass);color:#2a1418;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* the table */
+.table{background:radial-gradient(ellipse at 55% 30%,var(--felt),var(--felt2) 78%);color:#f2e9df;padding:clamp(20px,4vw,48px) max(4vw,16px);min-height:min(72vh,660px);display:grid;align-items:center}
+#play{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:clamp(16px,4vw,56px);align-items:center}
+.pilewrap{display:grid;justify-items:center;gap:14px;align-content:center}
+#pile{position:relative;width:min(100%,190px);aspect-ratio:var(--ar,5/7);padding:0;border:0;border-radius:12px;overflow:hidden;
+ background:repeating-linear-gradient(45deg,#7a2a34 0 6px,#6a222b 6px 12px);outline:6px solid #f3ead9;outline-offset:-6px;transition:transform .2s}
+#pile img{width:100%;height:100%;object-fit:cover;display:block}
+#pile:not(:disabled):hover{transform:translateY(-3px)}
+#pile.gone{background:none;outline:2px dashed rgba(242,233,223,.35);box-shadow:none!important}
+#pile.gone img{display:none}
+#pile.shuf{animation:shuf .45s}
+#count{font-size:15px;color:#d9c8bf;text-align:center}
+.slotwrap{display:grid;justify-items:center;gap:12px}
+#slot{display:grid;place-items:center;width:100%}
+.face{display:inline-block}
+.face img{display:block;max-width:100%;max-height:min(60vh,560px);border-radius:12px;box-shadow:0 22px 40px rgba(0,0,0,.5);cursor:zoom-in}
+.face img.deal{animation:deal .4s ease-out}
+.hint{font-family:"Alegreya SC",Georgia,serif;font-size:22px;color:#d9c8bf;text-align:center;border:2px dashed rgba(242,233,223,.3);border-radius:14px;padding:28px;max-width:420px}
+#cap{font-size:18px;font-weight:500;text-align:center;min-height:1.55em}
+#empty{max-width:560px;justify-self:center;text-align:center;display:grid;gap:16px;justify-items:center}
+#empty h2{font-size:clamp(30px,4vw,44px)}
+#empty p{color:#e4d6cc}
+/* controls + history */
+.band{padding:20px max(4vw,16px)}
+.row{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center}
+.keys{font-size:14px;margin-left:auto}
+#hist-wrap h2{font-size:20px;margin-bottom:10px}
+#hist{position:relative;display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
+.th{flex:none;padding:0;border:2px solid transparent;border-radius:8px;background:none;scroll-snap-align:start;height:96px}
+.th img{height:100%;display:block;border-radius:6px}
+.th.on{border-color:var(--brass)}
+/* library */
+.lib{border-top:1px solid var(--line);display:grid;gap:14px;padding-bottom:48px}
+#lib{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-width:720px}
+#lib li{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+#note{min-height:1.5em;font-size:15px}
+.help{max-width:68ch}
+/* lightbox */
+#lb{position:fixed;inset:0;background:rgba(10,4,5,.92);display:grid;place-items:center;padding:16px;z-index:9;cursor:zoom-out}
+#lb[hidden]{display:none}
+#lb img{max-width:100%;max-height:calc(100vh - 32px);border-radius:12px}
+@keyframes deal{from{opacity:0;transform:translateX(-60px) rotate(-6deg) scale(.92)}to{opacity:1;transform:none}}
+@keyframes shuf{25%{transform:translateX(-10px) rotate(-4deg)}50%{transform:translateX(10px) rotate(4deg)}75%{transform:translateX(-6px)}}
+@media(prefers-reduced-motion:reduce){.face img.deal,#pile.shuf{animation:none}#pile{transition:none}}
+@media(max-width:600px){
+ #play{grid-template-columns:1fr}
+ .pilewrap{grid-template-columns:auto 1fr;justify-items:start;align-items:center}
+ #pile{width:84px;outline-width:4px;outline-offset:-4px}
+ #count{text-align:left}
+ .face img{max-height:52vh}
+ .keys{display:none}
+}
+</style></head><body>
+<header>
+ <h1>Decks</h1>
+ <div id="deck-pick" hidden><label class="vh" for="deck">Deck</label><select id="deck"></select></div>
+</header>
+
+<main>
+<section class="table" aria-label="Card table">
+ <div id="empty" hidden>
+  <h2>Bring your decks to the table</h2>
+  <p>Choose a folder of card images from iCloud Drive. If that folder holds several deck folders, each one becomes its own deck.</p>
+  <button class="primary" data-pick="dir">Import a folder</button>
+ </div>
+ <div id="play" hidden>
+  <div class="pilewrap">
+   <button id="pile" aria-label="Draw a card"></button>
+   <p id="count" aria-live="polite"></p>
+  </div>
+  <div class="slotwrap">
+   <div id="slot"></div>
+   <p id="cap" aria-live="polite"></p>
+  </div>
+ </div>
+</section>
+
+<section class="band" id="controls" hidden>
+ <div class="row">
+  <button class="primary" id="draw">Draw</button>
+  <button id="shuffle">Shuffle</button>
+  <button id="undo">Undo draw</button>
+  <span class="keys mute">Keys: Space draw · S shuffle · Z undo</span>
+ </div>
+</section>
+
+<section class="band" id="hist-wrap" hidden>
+ <h2>Drawn since the last shuffle</h2>
+ <div id="hist"></div>
+</section>
+
+<section class="band lib">
+ <h2>Your decks</h2>
+ <p class="help mute">Card images (PNG, JPEG, WebP or GIF) are copied into this browser, so you only import a deck once per device. An image named <i>back</i> or <i>card back</i> becomes that deck's card back. Re-import a folder with the same name to refresh it.</p>
+ <div class="row">
+  <button class="primary" data-pick="dir">Import a folder</button>
+  <span class="mute">or</span>
+  <label class="vh" for="dname">Name for loose images</label>
+  <input type="text" id="dname" placeholder="Deck name">
+  <button data-pick="files">Import images</button>
+ </div>
+ <p id="note" class="mute" role="status"></p>
+ <ul id="lib"></ul>
+</section>
+</main>
+
+<div id="lb" hidden></div>
+<input type="file" id="fdir" class="vh" webkitdirectory multiple tabindex="-1" aria-hidden="true">
+<input type="file" id="ffiles" class="vh" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+
+<script>
+{
+const IMG=/\.(png|jpe?g|webp|gif|avif|heic)$/i, BACK=/(^|[\s_-])(card[\s_-]*)?backs?$/i;
+const MIME={png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',avif:'image/avif',heic:'image/heic'};
+const $=s=>document.querySelector(s);
+const coll=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ext=n=>(n.split('.').pop()||'').toLowerCase();
+const base=n=>n.replace(/\.[^.]+$/,'');
+const pretty=n=>base(n).replace(/_+/g,' ').replace(/\s+/g,' ').trim();
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+ set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+ del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let db=null,decks=[],cur=null,urls=[],backUrl=null,st=null,view=-1;
+
+const note=t=>{$('#note').textContent=t};
+function openDB(){return new Promise(res=>{try{const r=indexedDB.open('card-decks',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('decks',{keyPath:'id'});
+ r.onsuccess=()=>res(r.result);r.onerror=()=>res(null);r.onblocked=()=>res(null)}catch(e){res(null)}})}
+function req(mode,fn){return new Promise((res,rej)=>{const t=db.transaction('decks',mode),r=fn(t.objectStore('decks'));
+ t.oncomplete=()=>res(r?r.result:undefined);t.onerror=t.onabort=()=>rej(t.error)})}
+
+// unbiased random integer in [0,n) from the browser's crypto source
+function rnd(n){const a=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;let x;do{crypto.getRandomValues(a);x=a[0]}while(x>=lim);return x%n}
+
+function save(){if(cur)ls.set('cdd:s:'+cur.id,st)}
+function shuffle(anim){
+ const o=[...Array(cur.cards.length).keys()];
+ for(let i=o.length-1;i>0;i--){const j=rnd(i+1);[o[i],o[j]]=[o[j],o[i]]}
+ st={order:o,drawn:[]};view=-1;save();
+ if(anim){const p=$('#pile');p.classList.remove('shuf');void p.offsetWidth;p.classList.add('shuf');render()}
+}
+function draw(){if(!cur)return;const n=st.drawn.length;if(n>=st.order.length)return;
+ st.drawn.push(st.order[n]);view=st.drawn.length-1;save();render(true)}
+function undo(){if(!cur||!st.drawn.length)return;st.drawn.pop();view=st.drawn.length-1;save();render()}
+
+function fillSelect(){
+ $('#deck').innerHTML=decks.map(d=>`<option value="${esc(d.id)}">${esc(d.name)} (${d.cards.length})</option>`).join('');
+ if(cur)$('#deck').value=cur.id;
+ $('#lib').innerHTML=decks.length?decks.map(d=>`<li><span><b>${esc(d.name)}</b> <span class="mute">· ${d.cards.length} cards${d.back?' · custom back':''}</span></span><button data-del="${esc(d.id)}">Remove</button></li>`).join(''):'<li class="mute">No decks yet.</li>';
+}
+function release(){urls.forEach(u=>URL.revokeObjectURL(u));if(backUrl)URL.revokeObjectURL(backUrl);urls=[];backUrl=null;cur=null}
+function load(id){
+ const d=decks.find(x=>x.id===id);if(!d)return;
+ release();cur=d;
+ urls=d.cards.map(c=>URL.createObjectURL(c.blob));backUrl=d.back?URL.createObjectURL(d.back):null;
+ ls.set('cdd:last',id);$('#deck').value=id;
+ st=ls.get('cdd:s:'+id,null);const n=d.cards.length;
+ if(!st||!Array.isArray(st.order)||st.order.length!==n||!Array.isArray(st.drawn)||st.drawn.length>n||!st.drawn.every(Number.isInteger))shuffle(false);
+ view=st.drawn.length-1;
+ const probe=new Image();probe.onload=()=>{if(probe.naturalWidth&&cur===d)document.documentElement.style.setProperty('--ar',probe.naturalWidth+'/'+probe.naturalHeight)};probe.src=urls[0];
+ render();
+}
+
+function render(deal){
+ const has=!!cur;
+ $('#empty').hidden=has;$('#play').hidden=!has;$('#controls').hidden=!has;$('#deck-pick').hidden=!has;
+ if(!has){$('#hist-wrap').hidden=true;return}
+ const total=st.order.length,n=st.drawn.length,left=total-n,p=$('#pile');
+ $('#count').textContent=left?`${left} of ${total} left`:'Deck empty: shuffle to gather the cards';
+ p.disabled=!left;p.classList.toggle('gone',!left);
+ const layers=left?Math.max(1,Math.round(left/total*7)):0;
+ p.style.boxShadow=[...Array(layers)].map((_,k)=>`0 ${(k+1)*2}px 0 ${k%2?'#bfae97':'#efe6d6'}`).concat('0 18px 30px rgba(0,0,0,.45)').join(',');
+ p.innerHTML=backUrl?`<img src="${backUrl}" alt="">`:'';
+ $('#draw').disabled=!left;$('#undo').disabled=!n;
+ if(view<0){$('#slot').innerHTML=`<p class="hint">${left?'Tap the deck or press Draw':'All cards drawn'}</p>`;$('#cap').textContent=''}
+ else{const i=st.drawn[view],nm=pretty(cur.cards[i].name);
+  $('#slot').innerHTML=`<div class="face"><img class="${deal?'deal':''}" src="${urls[i]}" alt="${esc(nm)}"></div>`;
+  $('#cap').textContent=nm+(view<n-1?` · draw ${view+1} of ${n}`:'')}
+ $('#hist-wrap').hidden=!n;
+ $('#hist').innerHTML=st.drawn.map((i,k)=>`<button class="th${k===view?' on':''}" data-v="${k}" aria-label="${esc(pretty(cur.cards[i].name))}"><img src="${urls[i]}" alt=""></button>`).join('');
+ const h=$('#hist'),on=h.querySelector('.on');if(on)h.scrollLeft=on.offsetLeft-(h.clientWidth-on.offsetWidth)/2;
+}
+
+async function toBlob(f){return new Blob([await f.arrayBuffer()],{type:f.type||MIME[ext(f.name)]||'image/png'})}
+async function importFiles(list,fallback){
+ const files=[...list].filter(f=>IMG.test(f.name)&&!f.name.startsWith('.'));
+ if(!files.length){note('No card images found in that selection.');return}
+ const groups=new Map();
+ for(const f of files){const p=(f.webkitRelativePath||'').split('/');p.pop();const k=p.join('/');if(!groups.has(k))groups.set(k,[]);groups.get(k).push(f)}
+ const added=[];
+ for(const [k,fs] of groups){
+  const name=(k?k.split('/').pop():'')||fallback||('Deck '+(decks.length+1));
+  const backF=fs.find(f=>BACK.test(base(f.name)));
+  const cf=fs.filter(f=>f!==backF).sort((a,b)=>coll.compare(a.name,b.name));
+  if(!cf.length)continue;
+  note(`Importing ${name} (${cf.length} cards)…`);
+  const d={id:'d:'+name.toLowerCase(),name,cards:[],back:backF?await toBlob(backF):null};
+  for(const f of cf)d.cards.push({name:f.name,blob:await toBlob(f)});
+  if(db){try{await req('readwrite',s=>s.put(d))}catch(e){note('Could not save '+name+' in this browser; it will last until you close the page.')}}
+  decks=decks.filter(x=>x.id!==d.id);decks.push(d);ls.del('cdd:s:'+d.id);added.push(d);
+ }
+ if(!added.length){note('That folder only had a card back, no cards.');return}
+ decks.sort((a,b)=>coll.compare(a.name,b.name));
+ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+ if(cur&&added.some(a=>a.id===cur.id))release();
+ fillSelect();load(added[0].id);
+ note('Imported '+added.map(a=>`${a.name} (${a.cards.length} cards${a.back?', with back':''})`).join(', ')+'.');
+}
+
+async function removeDeck(id){
+ if(db){try{await req('readwrite',s=>s.delete(id))}catch(e){}}
+ decks=decks.filter(x=>x.id!==id);ls.del('cdd:s:'+id);
+ if(cur&&cur.id===id){release();fillSelect();if(decks[0])load(decks[0].id);else render()}else fillSelect();
+}
+
+// events
+document.querySelectorAll('[data-pick]').forEach(b=>b.addEventListener('click',()=>$(b.dataset.pick==='dir'?'#fdir':'#ffiles').click()));
+$('#fdir').addEventListener('change',async e=>{await importFiles(e.target.files,$('#dname').value.trim());e.target.value=''});
+$('#ffiles').addEventListener('change',async e=>{await importFiles(e.target.files,$('#dname').value.trim());e.target.value=''});
+$('#deck').addEventListener('change',e=>load(e.target.value));
+$('#pile').addEventListener('click',draw);
+$('#draw').addEventListener('click',draw);
+$('#shuffle').addEventListener('click',()=>cur&&shuffle(true));
+$('#undo').addEventListener('click',undo);
+$('#hist').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b){view=+b.dataset.v;render()}});
+$('#slot').addEventListener('click',e=>{const img=e.target.closest('img');if(!img)return;
+ const lb=$('#lb');lb.innerHTML=`<img src="${img.src}" alt="${esc(img.alt)}">`;lb.hidden=false});
+$('#lb').addEventListener('click',()=>{$('#lb').hidden=true});
+$('#lib').addEventListener('click',e=>{const b=e.target.closest('[data-del]');if(!b)return;
+ if(!b.dataset.arm){b.dataset.arm='1';b.textContent='Tap again to remove';setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent='Remove'}},3000);return}
+ removeDeck(b.dataset.del)});
+document.addEventListener('keydown',e=>{
+ if(e.target.closest('input,select,textarea')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='Escape'){$('#lb').hidden=true;return}
+ if(!cur)return;
+ if(e.key===' '||e.key==='Enter'&&e.target===document.body){e.preventDefault();draw()}
+ else if(e.key==='s'||e.key==='S')shuffle(true);
+ else if(e.key==='z'||e.key==='Z')undo();
+ else if(e.key==='ArrowLeft'&&view>0){view--;render()}
+ else if(e.key==='ArrowRight'&&view<st.drawn.length-1){view++;render()}
+});
+
+// offline support when installed from GitHub Pages; quietly skipped where service workers aren't allowed
+try{if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+
+(async()=>{
+ db=await openDB();
+ if(db){try{decks=await req('readonly',s=>s.getAll())}catch(e){db=null}}
+ if(!db)note('This browser can’t store decks, so you’ll need to import them each visit.');
+ decks.sort((a,b)=>coll.compare(a.name,b.name));fillSelect();
+ const last=ls.get('cdd:last',null),d=decks.find(x=>x.id===last)||decks[0];
+ if(d)load(d.id);else render();
+})();
+}
+</script>
+</body></html>
